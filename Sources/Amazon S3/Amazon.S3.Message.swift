@@ -1,29 +1,31 @@
 public import Amazon_Signature
 
 extension Amazon.S3 {
-    /// One signed request to a bucket, without a body: its method, its whole address and its headers.
+    /// One signed request to a bucket: its method, its whole address and its headers. A body goes with it as
+    /// it is; the request is signed over the body's digest.
     public struct Message: Sendable, Equatable {
         public let method: String
         public let address: String
         public let headers: [Amazon.Signature.Pair]
 
         /// A request with `method` for the object at `key`, or for the bucket itself without a key, signed at
-        /// `moment`. `headers` are signed with it.
+        /// `moment`. `headers` are signed with it, and so is `payload`: the SHA-256 of the body in hexadecimal.
         public init(
             _ method: String,
             in bucket: Bucket,
             key: String? = nil,
             query: [Amazon.Signature.Pair] = [],
             headers: [Amazon.Signature.Pair] = [],
+            payload: String = Amazon.Signature.empty,
             at moment: Amazon.Signature.Moment,
             credential: Amazon.Signature.Credential
         ) {
             let path = "/" + (key ?? "")
             var signed = headers
             signed.append(.init("Host", bucket.authority))
-            signed.append(.init("x-amz-content-sha256", Amazon.Signature.empty))
+            signed.append(.init("x-amz-content-sha256", payload))
             signed.append(.init("x-amz-date", moment.stamp))
-            let request = Amazon.Signature.Request(method: method, path: path, query: query, headers: signed)
+            let request = Amazon.Signature.Request(method: method, path: path, query: query, headers: signed, payload: payload)
             let authorization = Amazon.Signature.authorization(
                 of: request,
                 at: moment,
@@ -63,6 +65,22 @@ extension Amazon.S3.Message {
         credential: Amazon.Signature.Credential
     ) -> Self {
         Self("GET", in: bucket, key: key, headers: [.init("Range", "bytes=\(offset)-\(offset + count - 1)")], at: moment, credential: credential)
+    }
+
+    /// Asks for the whole object at `key`.
+    public static func read(_ key: String, in bucket: Amazon.S3.Bucket, at moment: Amazon.Signature.Moment, credential: Amazon.Signature.Credential) -> Self {
+        Self("GET", in: bucket, key: key, at: moment, credential: credential)
+    }
+
+    /// Puts a body under `key`, in place of what is there; `payload` is the SHA-256 of the body in hexadecimal.
+    public static func write(
+        to key: String,
+        payload: String,
+        in bucket: Amazon.S3.Bucket,
+        at moment: Amazon.Signature.Moment,
+        credential: Amazon.Signature.Credential
+    ) -> Self {
+        Self("PUT", in: bucket, key: key, payload: payload, at: moment, credential: credential)
     }
 
     /// Removes the object at `key`.
