@@ -17,36 +17,49 @@ extension Amazon.S3.Upload {
     public static let least = 5_242_880
 
     public init?(key: String, reply: String) {
-        let bytes = Array(reply.utf8)
-        guard let start = Self.index(of: "<UploadId>", in: bytes, from: 0) else { return nil }
-        let from = start + 10
+        let bytes = reply.utf8
+        guard let start = Self.index(of: "<UploadId>", in: bytes, from: bytes.startIndex) else { return nil }
+        let from = bytes.index(start, offsetBy: 10)
         guard let end = Self.index(of: "</UploadId>", in: bytes, from: from), end > from else { return nil }
         self.init(key: key, id: String(decoding: bytes[from..<end], as: UTF8.self))
     }
 
     public static func completion(of tags: [String]) -> String {
-        var text = "<CompleteMultipartUpload>"
+        var text = ""
+        text.reserveCapacity(tags.reduce(51) { $0 + 64 + 6 * $1.utf8.count })
+        text += "<CompleteMultipartUpload>"
         for (index, tag) in tags.enumerated() {
-            text += "<Part><PartNumber>\(index + 1)</PartNumber><ETag>\(escaped(tag))</ETag></Part>"
+            text += "<Part><PartNumber>"
+            text += String(index + 1)
+            text += "</PartNumber><ETag>"
+            escape(tag, into: &text)
+            text += "</ETag></Part>"
         }
-        return text + "</CompleteMultipartUpload>"
+        text += "</CompleteMultipartUpload>"
+        return text
     }
 
     public static func refused(_ reply: String) -> Bool {
-        index(of: "<Error>", in: Array(reply.utf8), from: 0) != nil
+        index(of: "<Error>", in: reply.utf8, from: reply.utf8.startIndex) != nil
     }
 
-    static func index(of mark: String, in bytes: [UInt8], from start: Int) -> Int? {
-        let mark = Array(mark.utf8)
-        guard !mark.isEmpty, bytes.count >= mark.count, start <= bytes.count - mark.count else { return nil }
-        for index in start...(bytes.count - mark.count) where bytes[index] == mark[0] {
-            if Array(bytes[index..<index + mark.count]) == mark { return index }
+    static func index<Bytes: Swift.Collection<UInt8>>(of mark: String, in bytes: Bytes, from start: Bytes.Index) -> Bytes.Index? {
+        guard !mark.isEmpty else { return nil }
+        var index = start
+        while index != bytes.endIndex {
+            if bytes[index...].starts(with: mark.utf8) { return index }
+            bytes.formIndex(after: &index)
         }
         return nil
     }
 
     static func escaped(_ text: String) -> String {
         var result = ""
+        escape(text, into: &result)
+        return result
+    }
+
+    static func escape(_ text: String, into result: inout String) {
         for character in text {
             switch character {
             case "&": result += "&amp;"
@@ -56,7 +69,6 @@ extension Amazon.S3.Upload {
             default: result.append(character)
             }
         }
-        return result
     }
 }
 
