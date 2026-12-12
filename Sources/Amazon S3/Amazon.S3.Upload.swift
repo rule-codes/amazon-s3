@@ -1,5 +1,3 @@
-public import Amazon_Signature
-
 extension Amazon.S3 {
     @frozen
     public struct Upload: Sendable, Hashable {
@@ -16,14 +14,6 @@ extension Amazon.S3 {
 extension Amazon.S3.Upload {
     public static let least = 5_242_880
 
-    public init?(key: String, reply: String) {
-        let bytes = reply.utf8
-        guard let start = Self.index(of: "<UploadId>", in: bytes, from: bytes.startIndex) else { return nil }
-        let from = bytes.index(start, offsetBy: 10)
-        guard let end = Self.index(of: "</UploadId>", in: bytes, from: from), end > from else { return nil }
-        self.init(key: key, id: String(decoding: bytes[from..<end], as: UTF8.self))
-    }
-
     public static func completion(of tags: [String]) -> String {
         var text = ""
         text.reserveCapacity(tags.reduce(51) { $0 + 64 + 6 * $1.utf8.count })
@@ -37,10 +27,6 @@ extension Amazon.S3.Upload {
         }
         text += "</CompleteMultipartUpload>"
         return text
-    }
-
-    public static func refused(_ reply: String) -> Bool {
-        index(of: "<Error>", in: reply.utf8, from: reply.utf8.startIndex) != nil
     }
 
     static func index<Bytes: Swift.Collection<UInt8>>(of mark: String, in bytes: Bytes, from start: Bytes.Index) -> Bytes.Index? {
@@ -69,49 +55,5 @@ extension Amazon.S3.Upload {
             default: result.append(character)
             }
         }
-    }
-}
-
-extension Amazon.S3.Message {
-    public static func start(_ key: String, in bucket: Amazon.S3.Bucket, at moment: Amazon.Signature.Moment, credential: Amazon.Signature.Credential) -> Self {
-        Self("POST", in: bucket, key: key, query: [.init("uploads", "")], at: moment, credential: credential)
-    }
-
-    public static func part(
-        _ number: Int,
-        of upload: Amazon.S3.Upload,
-        payload: String,
-        in bucket: Amazon.S3.Bucket,
-        at moment: Amazon.Signature.Moment,
-        credential: Amazon.Signature.Credential
-    ) -> Self {
-        Self(
-            "PUT",
-            in: bucket,
-            key: upload.key,
-            query: [.init("partNumber", String(number)), .init("uploadId", upload.id)],
-            payload: payload,
-            at: moment,
-            credential: credential
-        )
-    }
-
-    public static func finish(
-        _ upload: Amazon.S3.Upload,
-        payload: String,
-        in bucket: Amazon.S3.Bucket,
-        at moment: Amazon.Signature.Moment,
-        credential: Amazon.Signature.Credential
-    ) -> Self {
-        Self("POST", in: bucket, key: upload.key, query: [.init("uploadId", upload.id)], payload: payload, at: moment, credential: credential)
-    }
-
-    public static func abandon(
-        _ upload: Amazon.S3.Upload,
-        in bucket: Amazon.S3.Bucket,
-        at moment: Amazon.Signature.Moment,
-        credential: Amazon.Signature.Credential
-    ) -> Self {
-        Self("DELETE", in: bucket, key: upload.key, query: [.init("uploadId", upload.id)], at: moment, credential: credential)
     }
 }
