@@ -48,3 +48,47 @@ extension Amazon.S3.Buckets {
         })
     }
 }
+
+extension Amazon.S3.Uploads {
+    public static func holding(_ held: Amazon.S3.Holding) -> Self {
+        Self(
+            start: { input throws(Amazon.S3.Failure) in
+                held.state.withLock { state in
+                    state.started += 1
+                    let id = "upload-\(state.started)"
+                    state.uploads[id] = .init(key: input.key)
+                    return Amazon.S3.Upload(key: input.key.description, id: id)
+                }
+            },
+            send: { input throws(Amazon.S3.Failure) in
+                try held.state.withLock { state throws(Amazon.S3.Failure) in
+                    guard state.uploads[input.upload.id]?.key.description == input.upload.key else { throw Amazon.S3.Holding.unknown }
+                    let tag = "\"\(input.upload.id)-\(input.number)\""
+                    state.uploads[input.upload.id]?.parts[tag] = input.bytes
+                    return tag
+                }
+            },
+            finish: { input throws(Amazon.S3.Failure) in
+                try held.state.withLock { state throws(Amazon.S3.Failure) in
+                    guard let upload = state.uploads[input.upload.id], upload.key.description == input.upload.key else {
+                        throw Amazon.S3.Holding.unknown
+                    }
+                    var bytes: [Byte] = []
+                    for tag in input.tags {
+                        guard let part = upload.parts[tag] else {
+                            throw .refused(Amazon.S3.Error(code: "InvalidPart", message: "One or more of the specified parts could not be found."), .badRequest)
+                        }
+                        bytes += part
+                    }
+                    state.objects[upload.key] = bytes
+                    state.uploads[input.upload.id] = nil
+                }
+            },
+            abandon: { input throws(Amazon.S3.Failure) in
+                try held.state.withLock { state throws(Amazon.S3.Failure) in
+                    guard state.uploads.removeValue(forKey: input.upload.id) != nil else { throw Amazon.S3.Holding.unknown }
+                }
+            }
+        )
+    }
+}

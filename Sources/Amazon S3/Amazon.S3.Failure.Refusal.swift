@@ -6,7 +6,11 @@ public import IETF_RFC_9110
 
 extension Amazon.S3.Failure {
     @frozen public struct Refusal: Sendable {
-        public init() {}
+        public let withinSuccess: Bool
+
+        public init(withinSuccess: Bool = false) {
+            self.withinSuccess = withinSuccess
+        }
     }
 }
 
@@ -22,8 +26,9 @@ extension Amazon.S3.Failure.Refusal: Coding {
     public typealias Body = Never
 
     public func parse(_ input: inout HTTP.Router.Response) throws(HTTP.Router.Error) -> Amazon.S3.Failure {
-        guard input.status.isClientError || input.status.isServerError else { throw .mismatch }
         let text = String(decoding: (input.content ?? []).map(\.bitPattern), as: UTF8.self)
+        let failed = input.status.isClientError || input.status.isServerError
+        guard failed || (withinSuccess && input.status.isSuccessful && Self.element("Code", in: text) != nil) else { throw .mismatch }
         let error = Self.element("Code", in: text).map { Amazon.S3.Error(code: $0, message: Self.element("Message", in: text) ?? "") }
         input.content = nil
         return .refused(error, input.status)

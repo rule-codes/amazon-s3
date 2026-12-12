@@ -19,4 +19,8 @@ extension Amazon.S3.Holding {
     static var absent: Amazon.S3.Failure {
         .refused(Amazon.S3.Error(code: "NoSuchKey", message: "The specified key does not exist."), .notFound)
     }
+
+    static var unknown: Amazon.S3.Failure {
+        .refused(Amazon.S3.Error(code: "NoSuchUpload", message: "The specified upload does not exist."), .notFound)
+    }
 }
