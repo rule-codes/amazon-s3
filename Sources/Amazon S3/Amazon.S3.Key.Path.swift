@@ -48,7 +48,7 @@ extension Amazon.S3.Key.Path: Coding {
         let text = output.description
         guard !text.isEmpty else { throw .unprintable }
         let segments = text.split(separator: "/", omittingEmptySubsequences: false).map {
-            Amazon.Signature.escaped(String($0), slash: false)
+            Amazon.Signature.escaped(String($0), slash: .escaped)
         }
         switch buffer.target {
         case .asterisk:

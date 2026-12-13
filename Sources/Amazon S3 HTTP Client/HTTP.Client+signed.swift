@@ -21,7 +21,7 @@
                     let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
                     return Amazon.Signature.Pair(Self.decoded(parts[0]), parts.count > 1 ? Self.decoded(parts[1]) : "")
                 }
-                let moment = Amazon.Signature.Moment(seconds: now())
+                let moment = Amazon.Signature.Moment(epoch: .seconds(now()))
                 let payload = Amazon.Signature.digest((request.content ?? []).map(\.bitPattern))
                 var signed = request
                 for name in ["Authorization", "x-amz-content-sha256", "x-amz-date", "Host"] {
@@ -33,8 +33,8 @@
                 let canonical = Amazon.Signature.Request(method: request.method.description, path: path, query: query, headers: headers, payload: payload)
                 let authorization = Amazon.Signature.authorization(of: canonical, at: moment, region: region, service: service, credential: credential)
                 signed.headers.append(IETF.RFC.`9110`.Field(name: .init(unchecked: "Authorization"), value: .init(unchecked: authorization)))
-                let parameters = query.map { Amazon.Signature.escaped($0.name, slash: false) + "=" + Amazon.Signature.escaped($0.value, slash: false) }
-                let address = base.value + Amazon.Signature.escaped(path, slash: true) + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
+                let parameters = query.map { Amazon.Signature.escaped($0.name, slash: .escaped) + "=" + Amazon.Signature.escaped($0.value, slash: .escaped) }
+                let address = base.value + Amazon.Signature.escaped(path, slash: .kept) + (parameters.isEmpty ? "" : "?" + parameters.joined(separator: "&"))
                 signed.target = .resource(IETF.RFC.`3986`.URI(unchecked: address))
                 return signed
             }

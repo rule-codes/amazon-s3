@@ -5,7 +5,7 @@ import Testing
 @Suite
 struct `Amazon.S3 Tests` {
     static let credential = Amazon.Signature.Credential(id: "AKIAIOSFODNN7EXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
-    static let moment = Amazon.Signature.Moment(seconds: 1_369_353_600)
+    static let moment = Amazon.Signature.Moment(epoch: .seconds(1_369_353_600))
     static let bucket = Amazon.S3.Bucket(name: "examplebucket", host: "s3.amazonaws.com")
 
     @Test
@@ -15,7 +15,7 @@ struct `Amazon.S3 Tests` {
             size: 150_000_000,
             in: Amazon.S3.Bucket(name: "films", host: "store.example"),
             redirect: "https://example.org/back?a=b&c=",
-            expiry: Amazon.Signature.Moment(seconds: 1_369_353_600 + 1_800),
+            expiry: Amazon.Signature.Moment(epoch: .seconds(1_369_353_600 + 1_800)),
             at: Self.moment,
             credential: Self.credential
         )

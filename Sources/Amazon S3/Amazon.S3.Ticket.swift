@@ -3,15 +3,10 @@ import Byte
 import IETF_RFC_4648
 
 extension Amazon.S3 {
-    /// A ticket to put one object into a bucket with a form, without the bucket's secret: the address the form
-    /// posts to and the fields it carries before its file. A browser posts it as `multipart/form-data`, with the
-    /// file as the last field, named `file`.
     public struct Ticket: Sendable, Equatable {
         public let address: String
         public let fields: [Amazon.Signature.Pair]
 
-        /// A ticket for an object of exactly `size` bytes at `key`, good until `expiry`. After the post the
-        /// bucket sends the browser to `redirect`, to which it adds the bucket, the key and the object's tag.
         public init(
             for key: String,
             size: Int,
@@ -21,7 +16,7 @@ extension Amazon.S3 {
             at moment: Amazon.Signature.Moment,
             credential: Amazon.Signature.Credential
         ) {
-            let scope = Amazon.Signature.Scope(date: moment.date, region: bucket.region, service: Amazon.S3.service)
+            let scope = Amazon.Signature.Scope(moment: moment, region: bucket.region, service: Amazon.S3.service)
             let holder = credential.id + "/" + scope.path
             let quoted = Self.quoted
             let conditions: [String] = [
@@ -50,16 +45,18 @@ extension Amazon.S3 {
 }
 
 extension Amazon.S3.Ticket {
-    /// `text` as a JSON string.
     static func quoted(_ text: String) -> String {
         var result = "\""
         for scalar in text.unicodeScalars {
             switch scalar {
             case "\"": result += "\\\""
+
             case "\\": result += "\\\\"
+
             case _ where scalar.value < 0x20:
                 let digits = String(scalar.value, radix: 16)
                 result += "\\u" + String(repeating: "0", count: 4 - digits.count) + digits
+
             default: result.unicodeScalars.append(scalar)
             }
         }
