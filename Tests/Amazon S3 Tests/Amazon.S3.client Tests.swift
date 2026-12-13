@@ -54,7 +54,7 @@
             #expect(text(try await s3.objects.slice("films/a film.txt", range: .init(offset: 11, count: 6))) == "Amazon")
             #expect(try await s3.objects.size(of: "films/a film.txt") == 21)
             try await s3.objects.remove("films/a film.txt")
-            #expect(held.objects.isEmpty)
+            #expect(await held.objects.isEmpty)
 
             let targets = asked.withLock { $0.map(\.target.reference) }
             #expect(

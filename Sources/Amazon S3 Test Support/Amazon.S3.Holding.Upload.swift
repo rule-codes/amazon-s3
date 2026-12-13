@@ -1,5 +1,4 @@
 import Amazon_S3
-import Synchronization
 
 extension Amazon.S3.Holding {
 

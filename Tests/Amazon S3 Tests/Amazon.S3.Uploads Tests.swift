@@ -102,7 +102,7 @@ extension Amazon.S3.Uploads.Test.Integration {
         await #expect(throws: Amazon.S3.Failure.refused(.init(code: "NoSuchUpload", message: "The specified upload does not exist."), .notFound)) {
             try await api.uploads.abandon(upload)
         }
-        #expect(held.objects.isEmpty)
+        #expect(await held.objects.isEmpty)
     }
 
     @Test
