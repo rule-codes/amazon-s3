@@ -48,9 +48,9 @@ extension Amazon.S3.Failure.Refusal: Coding {
     }
 
     static func element(_ name: String, in text: String) -> String? {
-        let bytes = Array(text.utf8)
-        guard let start = Amazon.S3.Upload.index(of: "<" + name + ">", in: bytes, from: 0) else { return nil }
-        let from = start + name.utf8.count + 2
+        let bytes = text.utf8
+        guard let start = Amazon.S3.Upload.index(of: "<" + name + ">", in: bytes, from: bytes.startIndex) else { return nil }
+        let from = bytes.index(start, offsetBy: name.utf8.count + 2)
         guard let end = Amazon.S3.Upload.index(of: "</" + name + ">", in: bytes, from: from) else { return nil }
         return Self.unescaped(String(decoding: bytes[from..<end], as: UTF8.self))
     }

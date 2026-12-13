@@ -22,12 +22,11 @@ extension Amazon.S3.Upload.Completion: Coding {
     public typealias Body = Never
 
     public func parse(_ input: inout HTTP.Router.Request) throws(HTTP.Router.Error) -> [String] {
-        var text = Substring(String(decoding: (input.content ?? []).map(\.bitPattern), as: UTF8.self))
+        let text = String(decoding: (input.content ?? []).map(\.bitPattern), as: UTF8.self)
         guard text.hasPrefix("<CompleteMultipartUpload>") else { throw .mismatch }
-        var tags: [String] = []
-        while let start = text.firstRange(of: "<ETag>"), let end = text[start.upperBound...].firstRange(of: "</ETag>") {
-            tags.append(Amazon.S3.Failure.Refusal.unescaped(String(text[start.upperBound..<end.lowerBound])))
-            text = text[end.upperBound...]
+        let tags: [String] = text.ranges(of: "<ETag>").compactMap { start in
+            guard let end = text[start.upperBound...].firstRange(of: "</ETag>") else { return nil }
+            return Amazon.S3.Failure.Refusal.unescaped(String(text[start.upperBound..<end.lowerBound]))
         }
         input.content = nil
         return tags

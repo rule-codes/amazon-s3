@@ -6,6 +6,7 @@
     import HTTP
     import HTTP_Client
     import HTTP_Client_Interface
+    import IETF_RFC_1123
     import IETF_RFC_9110
     import Synchronization
     import Testing
@@ -37,7 +38,7 @@
                 self.answers = Mutex(answers)
             }
 
-            var api: Amazon.S3.API {
+            func api() throws(IETF.RFC.`1123`.Domain.Error) -> Amazon.S3.API {
                 let transport = HTTP.Client { [self] request throws(HTTP.Client.Error) in
                     let header = { (name: String) in request.headers.first { $0.name.description.lowercased() == name }?.value.description }
                     let authorization = header("authorization") ?? ""
@@ -59,7 +60,7 @@
                 }
                 return Amazon.S3.API(
                     over: Amazon.S3.client(
-                        bucket: Amazon.S3.Bucket(name: "films", host: "store.example"),
+                        bucket: Amazon.S3.Bucket(name: "films", host: try IETF.RFC.`1123`.Domain("store.example")),
                         credential: .init(id: "key", secret: "secret"),
                         now: { 1_369_353_600 },
                         over: transport
@@ -76,7 +77,7 @@
                 Answer(status: 200),
                 Answer(status: 403, body: Array("<Error>no</Error>".utf8)),
             ])
-            let s3 = script.api
+            let s3 = try script.api()
             #expect(try await s3.objects.size(of: "films/a b.mp4") == 150_000_000)
             await #expect(throws: Amazon.S3.Failure.refused(nil, .init(404))) { try await s3.objects.size(of: "films/none") }
             await #expect(throws: Amazon.S3.Failure.unreadable) { try await s3.objects.size(of: "films/odd") }
@@ -89,7 +90,7 @@
         @Test
         func `a range is the body of a 206, and any other success is unreadable`() async throws {
             let script = Script([Answer(status: 206, body: [1, 2, 3]), Answer(status: 200, body: [1, 2, 3])])
-            let s3 = script.api
+            let s3 = try script.api()
             #expect(try await s3.objects.slice("k", range: .init(offset: 5, count: 3)).map(\.bitPattern) == [1, 2, 3])
             await #expect(throws: Amazon.S3.Failure.unreadable) { try await s3.objects.slice("k", range: .init(offset: 5, count: 3)) }
             #expect(script.seen.withLock { $0.first } == Seen(method: "GET", address: "https://films.store.example/k", range: "bytes=5-7", signed: true))
@@ -98,7 +99,7 @@
         @Test
         func `a removal and a creation succeed on a success, and a 404, a 409 and a lost send are failures`() async throws {
             let script = Script([Answer(status: 204), Answer(status: 404), Answer(status: 200), Answer(status: 409), Answer(status: 500)])
-            let s3 = script.api
+            let s3 = try script.api()
             try await s3.objects.remove("k")
             await #expect(throws: Amazon.S3.Failure.refused(nil, .init(404))) { try await s3.objects.remove("k") }
             try await s3.buckets.create()
@@ -111,7 +112,7 @@
         @Test
         func `an object is written whole and read back whole, and an absent object is refused as not found`() async throws {
             let script = Script([Answer(status: 200), Answer(status: 200, body: [7, 8]), Answer(status: 404), Answer(status: 403)])
-            let s3 = script.api
+            let s3 = try script.api()
             try await s3.objects.write([7, 8].map { Byte($0) }, to: "films/k/0")
             #expect(try await s3.objects.read("films/k/0").map(\.bitPattern) == [7, 8])
             await #expect(throws: Amazon.S3.Failure.refused(nil, .init(404))) { try await s3.objects.read("films/k/1") }
@@ -134,7 +135,7 @@
                 Answer(status: 204),
                 Answer(status: 200),
             ])
-            let s3 = script.api
+            let s3 = try script.api()
             let upload = try await s3.uploads.start("films/k")
             #expect(upload == Amazon.S3.Upload(key: "films/k", id: "2~abc"))
             #expect(try await s3.uploads.send([7].map { Byte($0) }, to: upload, part: 1) == "\"tag\"")

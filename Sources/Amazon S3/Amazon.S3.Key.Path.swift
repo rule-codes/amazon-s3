@@ -38,7 +38,7 @@ extension Amazon.S3.Key.Path: Coding {
         case .authority, .asterisk:
             throw .mismatch
         }
-        let segments = path.segments.map { String(decoding: IETF.RFC.`3986`.percentDecode(Array($0.utf8)), as: UTF8.self) }
+        let segments = path.segments.map { String(decoding: IETF.RFC.`3986`.percentDecode($0.utf8), as: UTF8.self) }
         guard let key = Amazon.S3.Key(segments.joined(separator: "/")) else { throw .mismatch }
         input.target = .origin(path: try Self.path([]), query: query)
         return key

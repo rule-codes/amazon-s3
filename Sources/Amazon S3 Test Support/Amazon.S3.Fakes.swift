@@ -12,10 +12,11 @@ extension Amazon.S3.Objects {
             slice: { input throws(Amazon.S3.Failure) in
                 try held.state.withLock { state throws(Amazon.S3.Failure) in
                     guard let bytes = state.objects[input.key] else { throw Amazon.S3.Holding.absent }
-                    guard input.range.offset < bytes.count else {
+                    let offset = Int(clamping: Cardinal(input.range.offset))
+                    guard offset < bytes.count else {
                         throw .refused(Amazon.S3.Error(code: "InvalidRange", message: "The requested range is not satisfiable"), .rangeNotSatisfiable)
                     }
-                    return Array(bytes[input.range.offset..<min(bytes.count, input.range.offset + input.range.count)])
+                    return Array(bytes[offset..<min(bytes.count, offset + Int(clamping: input.range.count))])
                 }
             },
             read: { input throws(Amazon.S3.Failure) in
@@ -27,7 +28,7 @@ extension Amazon.S3.Objects {
             size: { input throws(Amazon.S3.Failure) in
                 try held.state.withLock { state throws(Amazon.S3.Failure) in
                     guard let bytes = state.objects[input.key] else { throw .refused(nil, .notFound) }
-                    return bytes.count
+                    return Cardinal(UInt(bytes.count))
                 }
             },
             remove: { input throws(Amazon.S3.Failure) in

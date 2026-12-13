@@ -41,11 +41,15 @@
         }
 
         static func canonical(path segments: [String]) -> String {
-            "/" + segments.map { Self.decoded($0[...]) }.joined(separator: "/")
+            var path = ""
+            for segment in segments {
+                path += "/" + Self.decoded(segment[...])
+            }
+            return path.isEmpty ? "/" : path
         }
 
         static func decoded(_ text: Substring) -> String {
-            String(decoding: IETF.RFC.`3986`.percentDecode(Array(text.utf8)), as: UTF8.self)
+            String(decoding: IETF.RFC.`3986`.percentDecode(text.utf8), as: UTF8.self)
         }
     }
 #endif

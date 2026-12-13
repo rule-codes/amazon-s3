@@ -1,3 +1,4 @@
+public import Cardinal
 public import Coder
 public import HTTP
 public import HTTP_Router
@@ -16,7 +17,7 @@ extension Amazon.S3.Length {
 extension Amazon.S3.Length: Coding {
     public typealias Input = HTTP.Router.Response
 
-    public typealias Output = Int
+    public typealias Output = Cardinal
 
     public typealias Buffer = HTTP.Router.Response
 
@@ -24,18 +25,18 @@ extension Amazon.S3.Length: Coding {
 
     public typealias Body = Never
 
-    public func parse(_ input: inout HTTP.Router.Response) throws(HTTP.Router.Error) -> Int {
+    public func parse(_ input: inout HTTP.Router.Response) throws(HTTP.Router.Error) -> Cardinal {
         guard input.status.isSuccessful else { throw .mismatch }
-        guard let size = input.headers[Self.field].first.flatMap({ Int($0.text) }), size >= 0 else { throw .malformed }
+        guard let size = input.headers[Self.field].first.flatMap({ UInt($0.text) }) else { throw .malformed }
         input.headers.remove(Self.field)
         input.content = nil
-        return size
+        return Cardinal(size)
     }
 
-    public func serialize(_ output: Int, into buffer: inout HTTP.Router.Response) throws(HTTP.Router.Error) {
+    public func serialize(_ output: Cardinal, into buffer: inout HTTP.Router.Response) throws(HTTP.Router.Error) {
         buffer.status = .ok
         buffer.headers.remove(Self.field)
-        buffer.headers.append(HTTP.Field(name: Self.field, value: .init(unchecked: String(output))))
+        buffer.headers.append(HTTP.Field(name: Self.field, value: .init(unchecked: output.description)))
         buffer.content = nil
     }
 }

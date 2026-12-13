@@ -8,7 +8,7 @@ extension Amazon.S3 {
         public init(
             to key: String,
             in bucket: Bucket,
-            lasting seconds: Int,
+            lasting duration: Duration,
             at moment: Amazon.Signature.Moment,
             credential: Amazon.Signature.Credential
         ) {
@@ -18,7 +18,7 @@ extension Amazon.S3 {
                 .init("X-Amz-Algorithm", Amazon.Signature.algorithm),
                 .init("X-Amz-Credential", credential.id + "/" + scope.path),
                 .init("X-Amz-Date", moment.stamp),
-                .init("X-Amz-Expires", String(seconds)),
+                .init("X-Amz-Expires", String(duration.components.seconds)),
                 .init("X-Amz-SignedHeaders", "host"),
             ]
             let request = Amazon.Signature.Request(

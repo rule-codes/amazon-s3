@@ -1,19 +1,22 @@
 import Amazon_S3
 import Amazon_Signature
+import IETF_RFC_1123
 import Testing
 
 @Suite
 struct `Amazon.S3 Tests` {
     static let credential = Amazon.Signature.Credential(id: "AKIAIOSFODNN7EXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
     static let moment = Amazon.Signature.Moment(epoch: .seconds(1_369_353_600))
-    static let bucket = Amazon.S3.Bucket(name: "examplebucket", host: "s3.amazonaws.com")
+    static var bucket: Amazon.S3.Bucket {
+        get throws(IETF.RFC.`1123`.Domain.Error) { Amazon.S3.Bucket(name: "examplebucket", host: try IETF.RFC.`1123`.Domain("s3.amazonaws.com")) }
+    }
 
     @Test
-    func `a ticket carries a policy for one key and one size, signed as another implementation signs it`() {
+    func `a ticket carries a policy for one key and one size, signed as another implementation signs it`() throws {
         let ticket = Amazon.S3.Ticket(
             for: "films/a \"film\", (4-5).mp4",
             size: 150_000_000,
-            in: Amazon.S3.Bucket(name: "films", host: "store.example"),
+            in: Amazon.S3.Bucket(name: "films", host: try IETF.RFC.`1123`.Domain("store.example")),
             redirect: "https://example.org/back?a=b&c=",
             expiry: Amazon.Signature.Moment(epoch: .seconds(1_369_353_600 + 1_800)),
             at: Self.moment,
@@ -30,8 +33,8 @@ struct `Amazon.S3 Tests` {
     }
 
     @Test
-    func `a link to an object is Amazon's own example, with Amazon's signature`() {
-        let link = Amazon.S3.Link(to: "test.txt", in: Self.bucket, lasting: 86_400, at: Self.moment, credential: Self.credential)
+    func `a link to an object is Amazon's own example, with Amazon's signature`() throws {
+        let link = Amazon.S3.Link(to: "test.txt", in: try Self.bucket, lasting: .seconds(86_400), at: Self.moment, credential: Self.credential)
         #expect(
             link.address
                 == "https://examplebucket.s3.amazonaws.com/test.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20130524%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20130524T000000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"

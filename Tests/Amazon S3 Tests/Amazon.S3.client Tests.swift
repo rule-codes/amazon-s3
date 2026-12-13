@@ -9,6 +9,7 @@
     import HTTP_Client_Interface
     import HTTP_Router
     import HTTP_Router_Interface
+    import IETF_RFC_1123
     import IETF_RFC_9110
     import Synchronization
     import Testing
@@ -24,15 +25,17 @@
     extension Amazon.S3.Bucket.Test {
         static let credential = Amazon.Signature.Credential(id: "AKIAIOSFODNN7EXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
 
-        static let bucket = Amazon.S3.Bucket(name: "examplebucket", host: "s3.amazonaws.com")
+        static var bucket: Amazon.S3.Bucket {
+            get throws(IETF.RFC.`1123`.Domain.Error) { Amazon.S3.Bucket(name: "examplebucket", host: try IETF.RFC.`1123`.Domain("s3.amazonaws.com")) }
+        }
 
-        static func api(_ held: Amazon.S3.Holding, record: @escaping @Sendable (HTTP.Router.Request) -> Void) -> Amazon.S3.API {
+        static func api(_ held: Amazon.S3.Holding, record: @escaping @Sendable (HTTP.Router.Request) -> Void) throws(IETF.RFC.`1123`.Domain.Error) -> Amazon.S3.API {
             let fake = Amazon.S3.API.served(.holding(held))
             let network = HTTP.Client.answered { request in
                 record(request)
                 return await fake(request)
             }
-            return Amazon.S3.API(over: Amazon.S3.client(bucket: bucket, credential: credential, now: { 1_369_353_600 }, over: network))
+            return Amazon.S3.API(over: Amazon.S3.client(bucket: try bucket, credential: credential, now: { 1_369_353_600 }, over: network))
         }
     }
 
@@ -43,7 +46,7 @@
         func `the client writes, reads, sizes and removes an object in the bucket over the fake`() async throws {
             let held = Amazon.S3.Holding()
             let asked = Mutex<[HTTP.Router.Request]>([])
-            let s3 = Test.api(held, record: { request in asked.withLock { $0.append(request) } })
+            let s3 = try Test.api(held, record: { request in asked.withLock { $0.append(request) } })
 
             try await s3.buckets.create()
             try await s3.objects.write(bytes("Welcome to Amazon S3."), to: "films/a film.txt")
@@ -69,7 +72,7 @@
         @Test
         func `a range of Amazon's own example object is signed with Amazon's published signature`() async throws {
             let asked = Mutex<[HTTP.Router.Request]>([])
-            let s3 = Test.api(Amazon.S3.Holding(objects: ["test.txt": bytes("0123456789abc")]), record: { request in asked.withLock { $0.append(request) } })
+            let s3 = try Test.api(Amazon.S3.Holding(objects: ["test.txt": bytes("0123456789abc")]), record: { request in asked.withLock { $0.append(request) } })
 
             #expect(text(try await s3.objects.slice("test.txt", range: .init(offset: 0, count: 10))) == "0123456789")
 
@@ -87,7 +90,7 @@
         @Test
         func `a write is signed over the digest of its bytes`() async throws {
             let asked = Mutex<[HTTP.Router.Request]>([])
-            let s3 = Test.api(Amazon.S3.Holding(), record: { request in asked.withLock { $0.append(request) } })
+            let s3 = try Test.api(Amazon.S3.Holding(), record: { request in asked.withLock { $0.append(request) } })
 
             try await s3.objects.write(bytes("Welcome to Amazon S3."), to: "test$file.text")
 

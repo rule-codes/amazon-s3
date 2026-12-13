@@ -1,5 +1,6 @@
 public import Amazon_Signature
 import Byte
+public import Cardinal
 import IETF_RFC_4648
 
 extension Amazon.S3 {
@@ -9,7 +10,7 @@ extension Amazon.S3 {
 
         public init(
             for key: String,
-            size: Int,
+            size: Cardinal,
             in bucket: Bucket,
             redirect: String,
             expiry: Amazon.Signature.Moment,
