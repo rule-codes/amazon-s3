@@ -18,19 +18,19 @@ extension Amazon.S3.Upload.Address: Coding {
 
     public typealias Failure = HTTP.Router.Error
 
-    public typealias Body = Never
+    @Coder.Builder<HTTP.Router.Request, HTTP.Router.Request>
 
-    public func parse(_ input: inout HTTP.Router.Request) throws(HTTP.Router.Error) -> Amazon.S3.Upload {
-        let key = try Amazon.S3.Key.Path().parse(&input)
-        let id = try Self.id.parse(&input)
-        return Amazon.S3.Upload(key: key.rawValue, id: id)
+    public var body: some HTTP.Router.`Protocol`<Amazon.S3.Upload> {
+        Coder.Witness(HTTP.Router.Request.self, HTTP.Router.Request.self) {
+            Amazon.S3.Key.Path()
+            HTTP.Query.Field<String>("uploadId")
+        }
+        .map(
+            to: { parts throws(HTTP.Router.Error) -> Amazon.S3.Upload in Amazon.S3.Upload(key: parts.first.description, id: parts.second) },
+            from: { upload throws(HTTP.Router.Error) -> Pair<Amazon.S3.Key, String> in
+                guard let key = Amazon.S3.Key(upload.key) else { throw .unprintable }
+                return Pair(key, upload.id)
+            }
+        )
     }
-
-    public func serialize(_ output: Amazon.S3.Upload, into buffer: inout HTTP.Router.Request) throws(HTTP.Router.Error) {
-        guard let key = Amazon.S3.Key(output.key) else { throw .unprintable }
-        try Amazon.S3.Key.Path().serialize(key, into: &buffer)
-        try Self.id.serialize(output.id, into: &buffer)
-    }
-
-    static var id: HTTP.Query.Field<String> { .init("uploadId") }
 }
