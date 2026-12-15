@@ -8,7 +8,7 @@ extension Amazon.S3.Objects.Slice: HTTP.Operation {
     public static var route: HTTP.Route<Input> {
         .get
         Amazon.S3.Key.Path()
-        HTTP.Header.Field<Amazon.S3.Range>(Amazon.S3.Range.field)
+        HTTP.Header.Field<HTTP.Router.Request, Amazon.S3.Range>(Amazon.S3.Range.field)
     }
 
     public static var reply: HTTP.Reply.Answer<Amazon.S3.Content, Amazon.S3.Failure.Refusal> {

@@ -5,8 +5,8 @@ extension Amazon.S3.Objects {
         Self(
             write: { input throws(Amazon.S3.Failure) in await held.write(input.bytes, to: input.key) },
             slice: { input throws(Amazon.S3.Failure) in try await held.slice(input.key, range: input.range) },
-            read: { input throws(Amazon.S3.Failure) in try await held.read(input.key) },
             size: { input throws(Amazon.S3.Failure) in try await held.size(of: input.key) },
+            read: { input throws(Amazon.S3.Failure) in try await held.read(input.key) },
             remove: { input throws(Amazon.S3.Failure) in await held.remove(input.key) }
         )
     }
